@@ -39,6 +39,12 @@ p.lead{color:var(--mut);font-size:14px;line-height:1.5;margin:0 0 6px}
 #done{text-align:center;padding:30px 10px}
 #done .tick{font-size:54px}
 .count{text-align:right;font-size:11px;color:var(--mut);margin-top:3px}
+.roles{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.roleBtn{border:1px solid #3a4160;border-radius:10px;padding:10px 14px;background:#1a1d29;color:var(--txt);font-weight:800;font-size:14px}
+.roleBtn.on{background:var(--grad);color:#07160f;border-color:transparent}
+.roleBtn.locked{opacity:.45;cursor:not-allowed;position:relative}
+.roleBtn.locked:hover::after{content:attr(data-why);position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:#0e1018;color:#fff;font-size:11px;font-weight:600;padding:6px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+#fRoleMsg{min-height:16px;margin-top:6px;font-size:12px;color:var(--red)}
 </style>
 </head>
 <body>
@@ -58,6 +64,16 @@ p.lead{color:var(--mut);font-size:14px;line-height:1.5;margin:0 0 6px}
  <div class="card" id="formCard">
   <div class="who"><div class="av" id="avI"></div><div><h1 class="ttl">Staff Application</h1><p class="lead" style="margin:0">Applying as <b id="whoName"></b></p></div></div>
   <p class="lead">This goes straight to BloxZ's Owner, Developer and Admin team. BloxZ doesn't store an email for your account, so give one below if you want to be reached outside the game.</p>
+
+  <label>Which role are you applying for?</label>
+  <div class="roles" id="fRoles">
+   <button type="button" class="roleBtn" data-role="helper">Helper</button>
+   <button type="button" class="roleBtn" data-role="mod">Mod</button>
+   <button type="button" class="roleBtn" data-role="admin">Admin</button>
+   <button type="button" class="roleBtn" data-role="developer">Developer</button>
+   <button type="button" class="roleBtn locked" data-why="Owner can't be applied for" disabled>🔒 Owner</button>
+  </div>
+  <div id="fRoleMsg"></div>
 
   <label for="fEmail">Your email (optional, but how staff will contact you)</label>
   <input id="fEmail" type="email" placeholder="you@example.com" maxlength="120">
@@ -143,16 +159,24 @@ addEventListener('message',e=>{
 
 $('fReason').oninput=()=>{$('fCount').textContent=$('fReason').value.length};
 
+const ROLES=['helper','mod','admin','developer']; /* owner is never an applyable role - locked in the UI above */
+let fRole=null;
+$('fRoles').querySelectorAll('.roleBtn:not(.locked)').forEach(b=>{
+ b.onclick=()=>{fRole=b.dataset.role;$('fRoles').querySelectorAll('.roleBtn').forEach(x=>x.classList.toggle('on',x===b));$('fRoleMsg').textContent=''};
+});
+
 $('sendBtn').onclick=async()=>{
  const reason=$('fReason').value.trim();
  const email=$('fEmail').value.trim();
  const avail=$('fAvail').value.trim();
+ if(!fRole||ROLES.indexOf(fRole)<0){$('fRoleMsg').textContent='Pick which role you\'re applying for.';return}
  if(reason.length<20){$('fMsg').textContent='Tell us a bit more (at least 20 characters).';$('fMsg').className='err';return}
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('fMsg').textContent='That email doesn\'t look right.';$('fMsg').className='err';return}
  $('sendBtn').disabled=true;$('fMsg').textContent='Sending…';$('fMsg').className='';
  try{
   await db.ref('staffApps').push({
    username:ME.n,usernameKey:ME.k,
+   role:fRole,
    email:email.slice(0,120),
    availability:avail.slice(0,80),
    reason:reason.slice(0,1000),
@@ -168,7 +192,7 @@ $('sendBtn').onclick=async()=>{
 };
 $('again').onclick=()=>{
  $('fReason').value='';$('fEmail').value='';$('fAvail').value='';$('fCount').textContent='0';
- $('fMsg').textContent='';
+ $('fMsg').textContent='';fRole=null;$('fRoles').querySelectorAll('.roleBtn').forEach(x=>x.classList.remove('on'));$('fRoleMsg').textContent='';
  $('doneCard').classList.add('hide');$('formCard').classList.remove('hide');
 };
 
